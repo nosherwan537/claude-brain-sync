@@ -1,0 +1,12 @@
+{
+  "name": "brain-sync",
+  "description": "Move Claude Code's per-project brain (auto-memory + extra context folders) between machines as a reviewable bundle. Export on one machine, import on another, and Claude picks up exactly where it left off.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Nosherwan Tahir"
+  },
+  "homepage": "https://github.com/nosherwan537/claude-brain-sync",
+  "repository": "https://github.com/nosherwan537/claude-brain-sync",
+  "license": "MIT",
+  "keywords": ["memory", "sync", "context", "portability", "multi-machine"]
+}

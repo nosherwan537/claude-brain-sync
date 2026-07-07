@@ -1,0 +1,14 @@
+{
+  "name": "claude-brain-sync",
+  "description": "Marketplace for brain-sync — portable per-project Claude Code memory between machines.",
+  "owner": {
+    "name": "Nosherwan Tahir"
+  },
+  "plugins": [
+    {
+      "name": "brain-sync",
+      "source": "./",
+      "description": "Move Claude Code's per-project brain (auto-memory + extra context folders) between machines as a reviewable bundle."
+    }
+  ]
+}

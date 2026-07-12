@@ -50,7 +50,7 @@ if [ -f "$BRAIN/extras/destinations.conf" ]; then
     [ -n "$name" ] || continue
     TGZ="$BRAIN/extras/$name.tgz"
     [ -f "$TGZ" ] || { echo "  warning: $name.tgz missing — skipped" >&2; continue; }
-    DEST_ABS="$DEST_ROOT/$dest"
+    DEST_ABS="$(resolve_path "$DEST_ROOT" "$dest")"
     mkdir -p "$DEST_ABS"
     MARKER=$(tar -tzf "$TGZ" | sed -n '2p' | sed 's|^\./||; s|/.*||')
     if [ -n "$MARKER" ] && [ -e "$DEST_ABS/$MARKER" ] && [ "$FORCE" != "--force" ]; then

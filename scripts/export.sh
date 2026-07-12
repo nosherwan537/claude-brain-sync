@@ -38,13 +38,17 @@ cp -R "$MEMORY_DIR/." "$BRAIN/memory/"
 MEM_COUNT=$(find "$BRAIN/memory" -type f | wc -l | tr -d ' ')
 
 # 2. Extras: tar each configured folder (small, excludes applied).
+# COPYFILE_DISABLE stops macOS's bsdtar from generating AppleDouble (._*)
+# resource-fork sidecar files in the first place; the --exclude below also
+# catches any that already exist on disk from some other source.
+export COPYFILE_DISABLE=1
 EXTRA_NAMES=""
 if [ -f "$EXTRAS_CONF" ]; then
   while IFS='|' read -r name src dest excludes; do
     case "$name" in ''|\#*) continue ;; esac
-    SRC_ABS="$REPO_ROOT/$src"
+    SRC_ABS="$(resolve_path "$REPO_ROOT" "$src")"
     [ -d "$SRC_ABS" ] || { echo "warning: extra '$name' source missing: $SRC_ABS — skipped" >&2; continue; }
-    EXCL_ARGS=()
+    EXCL_ARGS=(--exclude='._*' --exclude='.DS_Store')
     IFS=':' read -ra EX <<< "$excludes"
     for e in "${EX[@]}"; do [ -n "$e" ] && EXCL_ARGS+=("--exclude=$e"); done
     tar -C "$SRC_ABS" -czf "$BRAIN/extras/$name.tgz" "${EXCL_ARGS[@]}" .

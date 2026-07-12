@@ -58,3 +58,28 @@ ensure_carrier_clone() {
     commit --quiet -m "init carrier"
   git -C "$CARRIER_CLONE" push --quiet -u origin main
 }
+
+# Physically resolves base/rel to an absolute path with no ".." segments,
+# using cd+pwd (bash builtins) rather than string concatenation. This matters
+# on Windows git-bash/MSYS: mkdir -p and tar -C do NOT collapse a literal ".."
+# path segment the way POSIX tools do — they create/address a folder actually
+# named ".." instead of stepping up to the parent. Walks up from rel to the
+# deepest already-existing ancestor, resolves that physically, then
+# re-appends any not-yet-created trailing components as plain names (which by
+# construction cannot themselves contain "..").
+resolve_path() {
+  local base="$1" rel="$2"
+  local abs="$base/$rel"
+  local existing="$abs" tail=""
+  while [ ! -d "$existing" ] && [ "$existing" != "/" ]; do
+    tail="$(basename "$existing")${tail:+/$tail}"
+    existing="$(dirname "$existing")"
+  done
+  local resolved
+  resolved="$(cd "$existing" && pwd -P)"
+  if [ -n "$tail" ]; then
+    echo "$resolved/$tail"
+  else
+    echo "$resolved"
+  fi
+}

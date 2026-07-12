@@ -1,7 +1,7 @@
 {
   "name": "brain-sync",
   "description": "Move Claude Code's per-project brain (auto-memory + extra context folders) between machines as a reviewable bundle, via one global private carrier repo. Export on one machine, import on another, and Claude picks up exactly where it left off.",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": {
     "name": "Nosherwan Tahir"
   },

@@ -6,17 +6,20 @@ one machine. Clone your repo on a laptop and Claude starts amnesiac: the code
 travels, the brain doesn't. Same problem if your project leans on context that
 lives *outside* the repo (an Obsidian design vault, research notes).
 
-**brain-sync** packages that brain into a small, human-reviewable bundle
-inside the repo (`.claude/brain/`), and restores it on any other machine.
-Export → transport → import → Claude briefs you on exactly where the project
-stands.
+**brain-sync** packages that brain into a small, human-reviewable bundle and
+carries it through one **global private repo** you set up once — reused by
+every project, on every machine, forever after. It works identically whether
+your project repo is private or public, because the bundle never touches the
+project repo at all.
 
 ```
-┌─ Machine A ────────────┐         ┌─ Machine B ────────────┐
-│ ~/.claude/.../memory/ ─┼─export─→│                        │
-│ ../design-vault/      ─┤    .claude/brain/ ──import─→ ~/.claude/.../memory/ │
-└────────────────────────┘  (git or private transport)  ../design-vault/      │
-                                   └────────────────────────┘
+one-time:  create a private "carrier" repo  →  setup-carrier.sh <url>
+
+┌─ Machine A ────────────┐                    ┌─ Machine B ────────────┐
+│ ~/.claude/.../memory/ ─┼─export─┐   ┌─import─┼→ ~/.claude/.../memory/ │
+│ ../design-vault/      ─┤        ↓   ↑        ├─ ../design-vault/      │
+└─────────────────────────┘  [ private carrier repo, one   └─────────────────────────┘
+                                subfolder per project key ]
 ```
 
 ## Install
@@ -26,26 +29,43 @@ stands.
 /plugin install brain-sync@claude-brain-sync
 ```
 
+## Set up your carrier repo (once, ever)
+
+Create one private repo (GitHub, GitLab, wherever) dedicated to carrying
+brain-sync bundles — nothing else should live in it. Then, in any Claude Code
+session:
+
+```
+/brain-sync:sync
+```
+
+and tell Claude to set up the carrier with your repo's URL. Under the hood
+this just runs `scripts/setup-carrier.sh <url>` once. Do this again on any
+other machine you want to sync to (same URL) — that's the only per-machine
+step, needed just so each machine has its own git credentials for the repo.
+
 ## Use
 
-On the source machine, inside your project:
+On the source machine, inside any project:
 
 ```
 /brain-sync:sync export
 ```
 
-Claude bundles its memory (plus any configured extras) into `.claude/brain/`,
-shows you a summary, and — depending on repo visibility — either commits it
-(private repo) or gitignores it and helps you move it privately (public repo).
+Claude bundles its memory (plus any configured extras) and pushes it to your
+carrier repo, under a subfolder keyed to this project. No repo-visibility
+decisions to make — it never touches the project repo.
 
-On the destination machine, once the bundle is in the clone:
+On the destination machine, inside a clone of the same project:
 
 ```
 /brain-sync:sync import
 ```
 
-Existing memory is backed up first. Claude then reads the restored memory and
-briefs you on where the project stands — the proof the brain arrived.
+Claude pulls the carrier repo, finds this project's bundle automatically, and
+restores it. Existing memory is backed up first. Claude then reads the
+restored memory and briefs you on where the project stands — the proof the
+brain arrived.
 
 ## Carrying context that lives outside the repo
 
@@ -62,13 +82,9 @@ No conf file = memory only.
 
 ## Privacy — read this
 
-The bundle contains **personal memory notes** in plain text.
-
-- **Private repo:** committing `.claude/brain/` is the whole convenience —
-  push ships the brain.
-- **Public repo:** never commit it. The skill checks visibility, gitignores
-  the bundle, and it travels by cloud drive / USB / scp / a private second
-  repo instead. Import works the same either way.
+The carrier repo accumulates **personal memory notes in plain text** for
+every project you sync, across all of them. It must stay private — this is
+true regardless of whether any individual project's own repo is public.
 
 ## Design notes
 
@@ -77,6 +93,13 @@ The bundle contains **personal memory notes** in plain text.
   `memory-backup-<timestamp>/`).
 - **No magic paths.** Each machine's Claude passes its *own* memory directory
   (it knows it from its system prompt); the scripts never guess.
+- **Project keying is automatic.** Each project's bundle lives in a carrier
+  subfolder named from its git remote URL (or folder name if there's no
+  remote) — export and import always agree on the key without you specifying
+  anything, and two different projects can't collide.
+- **Carrier config is global, not per-project.** `~/.claude/brain-sync/config`
+  holds the one carrier repo URL; `~/.claude/brain-sync/carrier/` is a local
+  clone kept up to date on every export/import.
 - **Reviewable.** The bundle is plain files + tarballs with a `manifest.json`
   and a `snapshot.txt` of the repo state at export time — you can read
   everything before it travels.

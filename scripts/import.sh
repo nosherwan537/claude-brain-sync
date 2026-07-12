@@ -1,19 +1,33 @@
 #!/usr/bin/env bash
-# brain-sync import — restore a .claude/brain/ bundle on this machine.
+# brain-sync import — pull this project's bundle from the global private
+# carrier repo and restore it on this machine.
 # Usage: import.sh <memory-dir> [--force]
 #   <memory-dir>  the running Claude's auto-memory directory (from its system prompt)
 #   --force       overwrite existing extras content at the destination
 # Env: BRAIN_DEST_ROOT overrides the repo root used to resolve extra
 #      destinations (mainly for testing).
 set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+. "$HERE/common.sh"
 
 MEMORY_DIR="${1:?usage: import.sh <memory-dir> [--force]}"
 FORCE="${2:-}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 DEST_ROOT="${BRAIN_DEST_ROOT:-$REPO_ROOT}"
-BRAIN="$REPO_ROOT/.claude/brain"
 
-[ -d "$BRAIN/memory" ] || { echo "error: no brain bundle at $BRAIN (run export on the source machine and transport the bundle here first)" >&2; exit 1; }
+CARRIER_REPO="$(read_carrier_repo || true)"
+if [ -z "${CARRIER_REPO:-}" ]; then
+  echo "error: no carrier repo configured yet." >&2
+  echo "  one-time setup: bash \"$HERE/setup-carrier.sh\" <your-private-repo-url>" >&2
+  exit 2
+fi
+
+ensure_carrier_clone "$CARRIER_REPO"
+KEY="$(project_key "$REPO_ROOT")"
+BRAIN="$CARRIER_CLONE/$KEY"
+
+[ -d "$BRAIN/memory" ] || { echo "error: no bundle for project '$KEY' in the carrier repo (run export on the source machine first)" >&2; exit 1; }
 
 echo "importing brain: $(cat "$BRAIN/manifest.json" 2>/dev/null || echo '(no manifest)')"
 

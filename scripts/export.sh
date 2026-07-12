@@ -1,18 +1,34 @@
 #!/usr/bin/env bash
-# brain-sync export — bundle this machine's Claude brain into .claude/brain/.
+# brain-sync export — bundle this machine's Claude brain for the current
+# project and push it to the global private carrier repo.
 # Usage: export.sh <memory-dir>
 #   <memory-dir>  the running Claude's auto-memory directory (from its system prompt)
 # Per-project extras config: <repo>/.claude/brain-sync.conf (optional).
+# Requires a carrier repo — run setup-carrier.sh once first if none is configured.
 # Cross-platform: bash + tar + git only (macOS, Linux, Windows Git Bash).
 set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+. "$HERE/common.sh"
 
 MEMORY_DIR="${1:?usage: export.sh <memory-dir>}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-BRAIN="$REPO_ROOT/.claude/brain"
 EXTRAS_CONF="$REPO_ROOT/.claude/brain-sync.conf"
 
 [ -d "$MEMORY_DIR" ] || { echo "error: memory dir not found: $MEMORY_DIR" >&2; exit 1; }
 [ -f "$MEMORY_DIR/MEMORY.md" ] || echo "warning: no MEMORY.md in $MEMORY_DIR (empty brain?)" >&2
+
+CARRIER_REPO="$(read_carrier_repo || true)"
+if [ -z "${CARRIER_REPO:-}" ]; then
+  echo "error: no carrier repo configured yet." >&2
+  echo "  one-time setup: bash \"$HERE/setup-carrier.sh\" <your-private-repo-url>" >&2
+  echo "  every future project's export/import will reuse it automatically." >&2
+  exit 2
+fi
+
+ensure_carrier_clone "$CARRIER_REPO"
+KEY="$(project_key "$REPO_ROOT")"
+BRAIN="$CARRIER_CLONE/$KEY"
 
 rm -rf "$BRAIN"
 mkdir -p "$BRAIN/extras"
@@ -44,6 +60,7 @@ cat > "$BRAIN/manifest.json" <<EOF
   "exported_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "source_host": "$(hostname)",
   "source_project_path": "$REPO_ROOT",
+  "project_key": "$KEY",
   "git_head": "$GIT_HEAD",
   "memory_files": $MEM_COUNT,
   "extras": "$(echo $EXTRA_NAMES | xargs)"
@@ -55,13 +72,17 @@ EOF
   echo; echo "## Uncommitted at export time"; git -C "$REPO_ROOT" status --short 2>/dev/null || true
 } > "$BRAIN/snapshot.txt"
 
-echo "brain exported → $BRAIN"
+# 4. Commit + push to the carrier repo (project-scoped subfolder).
+cd "$CARRIER_CLONE"
+git add "$KEY"
+if git diff --cached --quiet; then
+  echo "brain exported → carrier repo, project '$KEY' (no changes since last export)"
+else
+  git -c user.email="brain-sync@local" -c user.name="brain-sync" \
+    commit --quiet -m "export: $KEY @ $GIT_HEAD ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+  git push --quiet origin HEAD
+  echo "brain exported → carrier repo, project '$KEY'"
+fi
 echo "  memory files : $MEM_COUNT"
 echo "  extras       :$(echo "$EXTRA_NAMES" | sed 's/^$/ (none)/')"
 echo "  bundle size  : $(du -sh "$BRAIN" | cut -f1)"
-echo "next: the bundle contains personal memory notes."
-echo "  PRIVATE repo → commit .claude/brain/ and push."
-echo "  PUBLIC repo  → gitignore .claude/brain/ and transport it privately."
-if git -C "$REPO_ROOT" check-ignore -q .claude/brain 2>/dev/null; then
-  echo "  (.claude/brain is gitignored in this repo — it will NOT be committed.)"
-fi
